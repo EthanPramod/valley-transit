@@ -27,12 +27,16 @@
     }
     const routes = [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
     document.querySelector('#route-count').textContent = routes.filter(([id]) => id !== 'unknown').length.toLocaleString();
+    // Rebuilding the options resets the dropdown, so keep the rider's route selected across refreshes.
+    const previousRoute = routeFilter.value;
     routeFilter.innerHTML = '<option value="all">All routes</option>' + routes.filter(([id]) => id !== 'unknown').map(([id]) => `<option value="${escapeHtml(id)}">${escapeHtml(routeName(id))}</option>`).join('');
-    renderMap();
+    if ([...routeFilter.options].some(option => option.value === previousRoute)) routeFilter.value = previousRoute;
+    renderMap(false);
     renderRoutes(routes);
   }
 
-  function renderMap() {
+  // fitToRoute is true only when the rider picks a route, so a background refresh never moves the map under them.
+  function renderMap(fitToRoute = true) {
     markers.clearLayers();
     const selected = routeFilter.value;
     const visible = currentVehicles.filter(v => selected === 'all' || v.route_id === selected);
@@ -44,7 +48,7 @@
       markers.addLayer(marker);
     }
     empty.classList.toggle('visible', currentVehicles.length === 0);
-    if (visible.length && selected !== 'all') {
+    if (fitToRoute && visible.length && selected !== 'all') {
       const bounds = L.latLngBounds(visible.map(v => [v.lat, v.lon]));
       map.fitBounds(bounds.pad(.18), { maxZoom: 13 });
     } else if (visible.length && map.getZoom() < 8) {
@@ -87,7 +91,7 @@
     }
   }
 
-  routeFilter.addEventListener('change', renderMap);
+  routeFilter.addEventListener('change', () => renderMap(true));
   document.querySelector('#refresh-button').addEventListener('click', refresh);
   document.querySelector('#retry-button').addEventListener('click', refresh);
   document.querySelector('#locate-button').addEventListener('click', () => map.setView([42.30, -72.62], 10));
