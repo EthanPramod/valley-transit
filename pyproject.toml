@@ -9,3 +9,7 @@ dependencies = [
 
 [tool.vercel]
 entrypoint = "api.vehicles:app"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

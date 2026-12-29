@@ -1,7 +1,9 @@
 """Summarize collected PVTA delay snapshots; these are agency estimates, not actual arrivals."""
 import argparse
 import json
+import os
 import sqlite3
+import sys
 from collections import defaultdict
 from datetime import datetime
 from statistics import median
@@ -47,7 +49,11 @@ def main():
     parser.add_argument("--db", default="data/pvta.sqlite3")
     parser.add_argument("--out", default="data/summary.json")
     args = parser.parse_args()
+    # sqlite3.connect() would silently create an empty file, so check first.
+    if not os.path.exists(args.db):
+        sys.exit(f"No database at {args.db}. Run collector.py first.")
     report = summarize(args.db)
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
     print(json.dumps({"snapshot_rows": report["snapshot_rows"], "routes": report["routes"], "output": args.out}, indent=2))
