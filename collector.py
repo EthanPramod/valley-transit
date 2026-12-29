@@ -4,11 +4,11 @@ Run only after reviewing PVTA's current data usage agreement. This collector
 keeps observations locally and does not upload or publish the database.
 """
 import argparse
+import http.client
 import logging
 import os
 import sqlite3
 import time
-import urllib.error
 import urllib.request
 
 from google.transit import gtfs_realtime_pb2
@@ -99,11 +99,16 @@ def main():
         try:
             entities, count = collect_once(args.db)
             logging.info("Feed entities: %d; stop delay snapshots stored: %d", entities, count)
-        except (urllib.error.URLError, TimeoutError, ValueError, DecodeError, sqlite3.Error) as exc:
+        # OSError covers URLError, timeouts and dropped connections; HTTPException covers
+        # truncated responses. Any of these should skip one poll, not stop the collector.
+        except (OSError, http.client.HTTPException, ValueError, DecodeError, sqlite3.Error) as exc:
             logging.warning("Collection failed; next attempt will retry: %s", exc)
-            with sqlite3.connect(args.db) as db:
-                db.execute("INSERT OR REPLACE INTO collection_runs VALUES (?, 0, 0, ?)",
-                           (int(time.time()), str(exc)[:300]))
+            try:
+                with sqlite3.connect(args.db) as db:
+                    db.execute("INSERT OR REPLACE INTO collection_runs VALUES (?, 0, 0, ?)",
+                               (int(time.time()), str(exc)[:300]))
+            except sqlite3.Error as db_exc:
+                logging.warning("Could not record the failed run: %s", db_exc)
         if args.once:
             break
         time.sleep(max(1, args.interval - (time.monotonic() - started)))
