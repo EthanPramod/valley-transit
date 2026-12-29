@@ -5,3 +5,7 @@ __pycache__/
 *.sqlite3
 *.db
 .DS_Store
+.venv/
+.pytest_cache/
+# Collected PVTA data and summaries stay local (see the data agreement in the README).
+data/
